@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Math Meteor Blaster</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #020b18;
+    --panel: rgba(5, 22, 45, 0.92);
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --green: #39ff14;
+    --red: #ff3860;
+    --gold: #ffd700;
+    --text: #e0f4ff;
+    --dim: #4a7a9b;
+    --glow: 0 0 20px rgba(0, 212, 255, 0.6);
+    --glow2: 0 0 20px rgba(255, 107, 53, 0.6);
+  }
+
+  body {
+    background: var(--bg);
+    font-family: 'Exo 2', sans-serif;
+    color: var(--text);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Starfield */
+  #starfield {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  }
+
+  /* Screens */
+  .screen {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    transition: opacity 0.4s;
+  }
+  .screen.hidden { opacity: 0; pointer-events: none; }
+
+  /* ── TITLE SCREEN ── */
+  #title-screen {
+    background: radial-gradient(ellipse at 50% 30%, rgba(0,100,180,0.25) 0%, transparent 70%);
+  }
+  .title-logo {
+    font-family: 'Orbitron', monospace;
+    font-weight: 900;
+    font-size: clamp(2.5rem, 6vw, 5rem);
+    text-align: center;
+    line-height: 1.1;
+    letter-spacing: 0.05em;
+    background: linear-gradient(135deg, #00d4ff 0%, #ffffff 50%, #ff6b35 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-shadow: none;
+    filter: drop-shadow(0 0 30px rgba(0,212,255,0.5));
+    margin-bottom: 0.3em;
+  }
+  .title-sub {
+    font-family: 'Exo 2', sans-serif;
+    font-size: clamp(0.9rem, 2vw, 1.2rem);
+    color: var(--dim);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    margin-bottom: 3rem;
+  }
+  .difficulty-row {
+    display: flex; gap: 1rem; margin-bottom: 2.5rem;
+  }
+  .diff-btn {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    padding: 0.6em 1.4em;
+    border: 1px solid var(--dim);
+    background: transparent;
+    color: var(--dim);
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.2s;
+  }
+  .diff-btn:hover, .diff-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: var(--glow);
+  }
+  .start-btn {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    padding: 1em 3em;
+    background: linear-gradient(135deg, rgba(0,212,255,0.15), rgba(0,212,255,0.05));
+    border: 2px solid var(--accent);
+    color: var(--accent);
+    cursor: pointer;
+    border-radius: 2px;
+    box-shadow: var(--glow), inset 0 0 30px rgba(0,212,255,0.05);
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .start-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(0,212,255,0.2), transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .start-btn:hover { transform: scale(1.04); box-shadow: 0 0 40px rgba(0,212,255,0.8), inset 0 0 40px rgba(0,212,255,0.1); }
+  .start-btn:hover::after { opacity: 1; }
+  .title-hint {
+    margin-top: 2rem;
+    font-size: 0.8rem;
+    color: var(--dim);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── GAME HUD ── */
+  #game-screen { z-index: 5; }
+  #game-canvas { display: block; position: fixed; inset: 0; z-index: 4; }
+
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 6;
+    padding: 0.8rem 1.5rem;
+    display: flex; align-items: center; justify-content: space-between;
+    background: linear-gradient(to bottom, rgba(2,11,24,0.9), transparent);
+    pointer-events: none;
+  }
+  .hud-stat {
+    display: flex; flex-direction: column; align-items: center;
+    min-width: 80px;
+  }
+  .hud-label {
+    font-size: 0.55rem;
+    letter-spacing: 0.2em;
+    color: var(--dim);
+    text-transform: uppercase;
+  }
+  .hud-val {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1;
+  }
+  #hud-score .hud-val { color: var(--gold); }
+  #hud-lives .hud-val { color: var(--red); letter-spacing: 0.1em; }
+
+  /* Timer bar */
+  #timer-bar-wrap {
+    position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 7;
+    background: rgba(255,255,255,0.05);
+  }
+  #timer-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 0.1s linear;
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  /* Question panel */
+  #question-panel {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+    z-index: 6;
+    padding: 1rem 2.5rem 1.4rem;
+    background: var(--panel);
+    border-top: 2px solid var(--accent);
+    border-radius: 12px 12px 0 0;
+    text-align: center;
+    min-width: 360px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 -8px 40px rgba(0, 212, 255, 0.15);
+  }
+  .q-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.25em;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 0.3rem;
+  }
+  #question-text {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(1.4rem, 3vw, 2rem);
+    font-weight: 900;
+    color: var(--text);
+    letter-spacing: 0.05em;
+  }
+  .q-hint {
+    font-size: 0.7rem;
+    color: var(--dim);
+    margin-top: 0.4rem;
+  }
+
+  /* Streak */
+  #streak-banner {
+    position: fixed; top: 70px; left: 50%; transform: translateX(-50%) scale(0);
+    z-index: 8;
+    font-family: 'Orbitron', monospace;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--gold);
+    letter-spacing: 0.1em;
+    text-shadow: 0 0 20px var(--gold);
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    white-space: nowrap;
+  }
+  #streak-banner.show { transform: translateX(-50%) scale(1); }
+
+  /* Flash overlay */
+  #flash {
+    position: fixed; inset: 0; z-index: 9;
+    pointer-events: none; opacity: 0;
+    transition: opacity 0.15s;
+  }
+  #flash.correct { background: rgba(57, 255, 20, 0.12); }
+  #flash.wrong   { background: rgba(255, 56, 96, 0.15); }
+
+  /* ── GAME OVER ── */
+  #gameover-screen {
+    background: radial-gradient(ellipse at 50% 50%, rgba(30,0,0,0.5), transparent 70%);
+  }
+  .go-title {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 900;
+    color: var(--red);
+    text-shadow: 0 0 40px rgba(255,56,96,0.6);
+    margin-bottom: 0.5rem;
+  }
+  .go-subtitle {
+    font-size: 0.85rem;
+    letter-spacing: 0.2em;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 2.5rem;
+  }
+  .score-display {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(3rem, 8vw, 5rem);
+    font-weight: 900;
+    color: var(--gold);
+    text-shadow: 0 0 40px rgba(255,215,0,0.5);
+    margin-bottom: 0.3rem;
+  }
+  .score-label-big {
+    font-size: 0.7rem;
+    letter-spacing: 0.3em;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 2.5rem;
+  }
+  .stats-row {
+    display: flex; gap: 3rem; margin-bottom: 2.5rem;
+  }
+  .stat-item { text-align: center; }
+  .stat-val {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .stat-lbl {
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    color: var(--dim);
+    text-transform: uppercase;
+  }
+  .play-again-btn {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    padding: 0.9em 2.5em;
+    background: transparent;
+    border: 2px solid var(--accent);
+    color: var(--accent);
+    cursor: pointer;
+    border-radius: 2px;
+    box-shadow: var(--glow);
+    transition: all 0.2s;
+  }
+  .play-again-btn:hover { transform: scale(1.05); box-shadow: 0 0 40px rgba(0,212,255,0.8); }
+</style>
+</head>
+<body>
+
+<canvas id="starfield"></canvas>
+<canvas id="game-canvas"></canvas>
+
+<!-- TIMER BAR -->
+<div id="timer-bar-wrap"><div id="timer-bar" style="width:100%"></div></div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div class="hud-stat" id="hud-score"><span class="hud-label">Score</span><span class="hud-val">0</span></div>
+  <div class="hud-stat" id="hud-streak"><span class="hud-label">Streak</span><span class="hud-val">0🔥</span></div>
+  <div class="hud-stat" id="hud-level"><span class="hud-label">Level</span><span class="hud-val">1</span></div>
+  <div class="hud-stat" id="hud-lives"><span class="hud-label">Lives</span><span class="hud-val">❤❤❤</span></div>
+</div>
+
+<div id="streak-banner">🔥 STREAK × <span id="streak-num">3</span>!</div>
+<div id="flash"></div>
+
+<!-- QUESTION PANEL -->
+<div id="question-panel" class="hidden">
+  <div class="q-label">Shoot the correct answer</div>
+  <div id="question-text">?</div>
+  <div class="q-hint">Click / tap the right meteor</div>
+</div>
+
+<!-- TITLE SCREEN -->
+<div id="title-screen" class="screen">
+  <div class="title-logo">MATH<br>METEOR<br>BLASTER</div>
+  <div class="title-sub">Blast Your Way to 100%</div>
+  <div class="difficulty-row">
+    <button class="diff-btn active" data-diff="easy">Easy</button>
+    <button class="diff-btn" data-diff="medium">Medium</button>
+    <button class="diff-btn" data-diff="hard">Hard</button>
+  </div>
+  <button class="start-btn" id="start-btn">LAUNCH</button>
+  <div class="title-hint">Click the meteor with the correct answer before it hits!</div>
+</div>
+
+<!-- GAME OVER SCREEN -->
+<div id="gameover-screen" class="screen hidden">
+  <div class="go-title">GAME OVER</div>
+  <div class="go-subtitle">Earth needs better math skills</div>
+  <div class="score-display" id="final-score">0</div>
+  <div class="score-label-big">Final Score</div>
+  <div class="stats-row">
+    <div class="stat-item"><div class="stat-val" id="stat-correct">0</div><div class="stat-lbl">Correct</div></div>
+    <div class="stat-item"><div class="stat-val" id="stat-accuracy">0%</div><div class="stat-lbl">Accuracy</div></div>
+    <div class="stat-item"><div class="stat-val" id="stat-best-streak">0</div><div class="stat-lbl">Best Streak</div></div>
+  </div>
+  <button class="play-again-btn" id="play-again-btn">PLAY AGAIN</button>
+</div>
+
+<script>
+// ─── STARFIELD ───────────────────────────────────────────────
+const sfCanvas = document.getElementById('starfield');
+const sfCtx = sfCanvas.getContext('2d');
+let stars = [];
+function initStars() {
+  sfCanvas.width = window.innerWidth;
+  sfCanvas.height = window.innerHeight;
+  stars = Array.from({length: 200}, () => ({
+    x: Math.random() * sfCanvas.width,
+    y: Math.random() * sfCanvas.height,
+    r: Math.random() * 1.5,
+    speed: 0.1 + Math.random() * 0.3,
+    alpha: 0.3 + Math.random() * 0.7
+  }));
+}
+function drawStars() {
+  sfCtx.clearRect(0, 0, sfCanvas.width, sfCanvas.height);
+  stars.forEach(s => {
+    sfCtx.beginPath();
+    sfCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    sfCtx.fillStyle = `rgba(200,230,255,${s.alpha})`;
+    sfCtx.fill();
+    s.y += s.speed;
+    if (s.y > sfCanvas.height) { s.y = 0; s.x = Math.random() * sfCanvas.width; }
+  });
+  requestAnimationFrame(drawStars);
+}
+initStars();
+drawStars();
+window.addEventListener('resize', initStars);
+
+// ─── GAME ENGINE ─────────────────────────────────────────────
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+
+let W, H;
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// STATE
+const DIFF_SETTINGS = {
+  easy:   { maxMeteors: 4, speed: 0.6, ops: ['+','-'], maxNum: 10, timePerQ: 15 },
+  medium: { maxMeteors: 5, speed: 0.9, ops: ['+','-','×'], maxNum: 12, timePerQ: 12 },
+  hard:   { maxMeteors: 5, speed: 1.3, ops: ['+','-','×','÷'], maxNum: 15, timePerQ: 10 }
+};
+
+let difficulty = 'easy';
+let gameState = 'title'; // title | playing | gameover
+let score, lives, streak, bestStreak, correctCount, totalAttempts, level;
+let meteors = [];
+let particles = [];
+let question = null;
+let questionTimer = 0;
+let levelTimer = 0;
+let timeLeft = 0;
+let animId;
+let lastTime = 0;
+
+// DOM refs
+const titleScreen = document.getElementById('title-screen');
+const gameOverScreen = document.getElementById('gameover-screen');
+const hud = document.getElementById('hud');
+const questionPanel = document.getElementById('question-panel');
+const questionText = document.getElementById('question-text');
+const timerBar = document.getElementById('timer-bar');
+const flashEl = document.getElementById('flash');
+const streakBanner = document.getElementById('streak-banner');
+const streakNum = document.getElementById('streak-num');
+
+// Difficulty buttons
+document.querySelectorAll('.diff-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    difficulty = btn.dataset.diff;
+  });
+});
+
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('play-again-btn').addEventListener('click', () => {
+  gameOverScreen.classList.add('hidden');
+  titleScreen.classList.remove('hidden');
+});
+
+// ─── MATH QUESTION GENERATOR ──────────────────────────────────
+function generateQuestion(diff) {
+  const s = DIFF_SETTINGS[diff];
+  const op = s.ops[Math.floor(Math.random() * s.ops.length)];
+  let a, b, answer;
+  if (op === '+') {
+    a = Math.floor(Math.random() * s.maxNum) + 1;
+    b = Math.floor(Math.random() * s.maxNum) + 1;
+    answer = a + b;
+  } else if (op === '-') {
+    a = Math.floor(Math.random() * s.maxNum) + 2;
+    b = Math.floor(Math.random() * (a - 1)) + 1;
+    answer = a - b;
+  } else if (op === '×') {
+    a = Math.floor(Math.random() * 10) + 2;
+    b = Math.floor(Math.random() * 10) + 2;
+    answer = a * b;
+  } else { // ÷
+    b = Math.floor(Math.random() * 9) + 2;
+    answer = Math.floor(Math.random() * 10) + 1;
+    a = answer * b;
+  }
+
+  // Generate wrong answers (unique, plausible)
+  const wrongs = new Set();
+  while (wrongs.size < DIFF_SETTINGS[diff].maxMeteors - 1) {
+    let w = answer + (Math.random() < 0.5 ? 1 : -1) * (Math.floor(Math.random() * 5) + 1);
+    if (w !== answer && w > 0 && w !== answer + (answer * 0.5 | 0)) wrongs.add(w);
+  }
+  const wrongArr = [...wrongs].slice(0, DIFF_SETTINGS[diff].maxMeteors - 1);
+  const allAnswers = shuffle([answer, ...wrongArr]);
+
+  return { text: `${a} ${op} ${b} = ?`, answer, options: allAnswers };
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ─── METEOR CLASS ─────────────────────────────────────────────
+const METEOR_COLORS = [
+  ['#8B3A62','#FF6B9D'], ['#3A5A8B','#6BA3FF'], ['#8B5A3A','#FF9B6B'],
+  ['#5A8B3A','#9BFF6B'], ['#7A3A8B','#C46BFF']
+];
+
+class Meteor {
+  constructor(x, value, colorIdx) {
+    const s = DIFF_SETTINGS[difficulty];
+    this.x = x;
+    this.y = -80;
+    this.value = value;
+    this.r = 44;
+    this.speed = s.speed * (0.85 + Math.random() * 0.3);
+    this.wobble = Math.random() * Math.PI * 2;
+    this.wobbleSpeed = 0.02 + Math.random() * 0.01;
+    this.rot = Math.random() * Math.PI * 2;
+    this.rotSpeed = (Math.random() - 0.5) * 0.03;
+    this.colors = METEOR_COLORS[colorIdx % METEOR_COLORS.length];
+    this.alive = true;
+    this.opacity = 1;
+    this.glowPulse = Math.random() * Math.PI * 2;
+    this.craters = Array.from({length: 3}, () => ({
+      dx: (Math.random()-0.5)*30, dy: (Math.random()-0.5)*30,
+      r: 4 + Math.random()*8
+    }));
+  }
+
+  update(dt) {
+    this.y += this.speed * dt * 0.06;
+    this.wobble += this.wobbleSpeed;
+    this.x += Math.sin(this.wobble) * 0.3;
+    this.rot += this.rotSpeed;
+    this.glowPulse += 0.05;
+  }
+
+  draw(ctx) {
+    ctx.save();
+    ctx.globalAlpha = this.opacity;
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.rot);
+
+    const glowAmt = 0.5 + 0.5 * Math.sin(this.glowPulse);
+    // Outer glow
+    const outerGlow = ctx.createRadialGradient(0, 0, this.r * 0.5, 0, 0, this.r * 1.8);
+    outerGlow.addColorStop(0, this.colors[1] + '44');
+    outerGlow.addColorStop(1, 'transparent');
+    ctx.beginPath(); ctx.arc(0, 0, this.r * 1.8, 0, Math.PI * 2);
+    ctx.fillStyle = outerGlow; ctx.fill();
+
+    // Asteroid body (irregular polygon)
+    ctx.beginPath();
+    const pts = 9;
+    for (let i = 0; i < pts; i++) {
+      const angle = (i / pts) * Math.PI * 2;
+      const bump = 0.85 + 0.15 * Math.sin(angle * 3 + this.wobble);
+      const rx = Math.cos(angle) * this.r * bump;
+      const ry = Math.sin(angle) * this.r * bump;
+      i === 0 ? ctx.moveTo(rx, ry) : ctx.lineTo(rx, ry);
+    }
+    ctx.closePath();
+
+    const grad = ctx.createRadialGradient(-this.r*0.3, -this.r*0.3, 2, 0, 0, this.r);
+    grad.addColorStop(0, this.colors[1]);
+    grad.addColorStop(0.5, this.colors[0]);
+    grad.addColorStop(1, '#1a0a0a');
+    ctx.fillStyle = grad; ctx.fill();
+    ctx.strokeStyle = this.colors[1] + 'aa';
+    ctx.lineWidth = 1.5; ctx.stroke();
+
+    // Craters
+    this.craters.forEach(c => {
+      ctx.beginPath(); ctx.arc(c.dx, c.dy, c.r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fill();
+    });
+
+    ctx.restore();
+
+    // Value label (drawn without rotation)
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.shadowColor = this.colors[1];
+    ctx.shadowBlur = 15 * glowAmt;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `bold ${this.r * 0.7}px 'Orbitron', monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(this.value, 0, 0);
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+
+  hits(mx, my) {
+    return Math.hypot(mx - this.x, my - this.y) < this.r + 8;
+  }
+}
+
+// ─── PARTICLES ────────────────────────────────────────────────
+function spawnExplosion(x, y, color, correct) {
+  const count = correct ? 30 : 15;
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = correct ? (2 + Math.random() * 5) : (1 + Math.random() * 3);
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - (correct ? 2 : 0),
+      life: 1,
+      decay: 0.025 + Math.random() * 0.03,
+      r: correct ? (2 + Math.random() * 4) : (1 + Math.random() * 3),
+      color: correct
+        ? ['#39ff14','#ffd700','#00d4ff','#ffffff'][Math.floor(Math.random()*4)]
+        : ['#ff3860','#ff6b35','#ffffff'][Math.floor(Math.random()*3)],
+      shape: Math.random() < 0.4 ? 'star' : 'circle'
+    });
+  }
+}
+
+function drawStar(ctx, x, y, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 5; i++) {
+    const a = (i * 4 * Math.PI / 5) - Math.PI / 2;
+    const ai = a + 2 * Math.PI / 10;
+    i === 0 ? ctx.moveTo(x + r * Math.cos(a), y + r * Math.sin(a)) : ctx.lineTo(x + r * Math.cos(a), y + r * Math.sin(a));
+    ctx.lineTo(x + r * 0.4 * Math.cos(ai), y + r * 0.4 * Math.sin(ai));
+  }
+  ctx.closePath();
+}
+
+// ─── LASER ────────────────────────────────────────────────────
+let lasers = [];
+function spawnLaser(x, y) {
+  lasers.push({ x: W / 2, y: H - 60, tx: x, ty: y, life: 1, decay: 0.06 });
+}
+
+// ─── CANNON ───────────────────────────────────────────────────
+function drawCannon(ctx) {
+  const cx = W / 2, cy = H - 40;
+  // Base glow
+  ctx.save();
+  ctx.shadowColor = '#00d4ff';
+  ctx.shadowBlur = 20;
+
+  // Platform
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 10, 50, 12, 0, 0, Math.PI * 2);
+  const platGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy + 10, 55);
+  platGrad.addColorStop(0, '#1a6080');
+  platGrad.addColorStop(1, '#081822');
+  ctx.fillStyle = platGrad;
+  ctx.fill();
+  ctx.strokeStyle = '#00d4ff66';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Barrel
+  ctx.beginPath();
+  ctx.roundRect(cx - 8, cy - 30, 16, 35, 3);
+  const barGrad = ctx.createLinearGradient(cx - 8, 0, cx + 8, 0);
+  barGrad.addColorStop(0, '#003b52');
+  barGrad.addColorStop(0.5, '#00d4ff');
+  barGrad.addColorStop(1, '#003b52');
+  ctx.fillStyle = barGrad;
+  ctx.fill();
+  ctx.strokeStyle = '#00d4ff';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Tip glow
+  ctx.beginPath();
+  ctx.arc(cx, cy - 30, 6, 0, Math.PI * 2);
+  ctx.fillStyle = '#00d4ff';
+  ctx.fill();
+
+  ctx.restore();
+}
+
+// ─── GAME LOGIC ───────────────────────────────────────────────
+function startGame() {
+  titleScreen.classList.add('hidden');
+  hud.classList.remove('hidden');
+  questionPanel.classList.remove('hidden');
+  document.getElementById('timer-bar-wrap').style.display = '';
+
+  score = 0;
+  lives = 3;
+  streak = 0;
+  bestStreak = 0;
+  correctCount = 0;
+  totalAttempts = 0;
+  level = 1;
+  meteors = [];
+  particles = [];
+  lasers = [];
+  gameState = 'playing';
+
+  spawnQuestion();
+  updateHUD();
+
+  if (animId) cancelAnimationFrame(animId);
+  lastTime = performance.now();
+  animId = requestAnimationFrame(gameLoop);
+}
+
+function spawnQuestion() {
+  question = generateQuestion(difficulty);
+  questionText.textContent = question.text;
+  timeLeft = DIFF_SETTINGS[difficulty].timePerQ;
+
+  // Spawn meteors
+  meteors = [];
+  const count = DIFF_SETTINGS[difficulty].maxMeteors;
+  const options = question.options.slice(0, count);
+  const spacing = W / (count + 1);
+
+  options.forEach((val, i) => {
+    const x = spacing * (i + 1) + (Math.random() - 0.5) * 40;
+    meteors.push(new Meteor(x, val, i));
+  });
+}
+
+function updateHUD() {
+  document.querySelector('#hud-score .hud-val').textContent = score;
+  document.querySelector('#hud-streak .hud-val').textContent = streak + (streak >= 3 ? '🔥' : '');
+  document.querySelector('#hud-level .hud-val').textContent = level;
+  document.querySelector('#hud-lives .hud-val').textContent = '❤'.repeat(Math.max(0, lives));
+}
+
+function onMeteorClick(meteor) {
+  if (!meteor.alive || gameState !== 'playing') return;
+  meteor.alive = false;
+  totalAttempts++;
+
+  if (meteor.value === question.answer) {
+    // CORRECT
+    correctCount++;
+    streak++;
+    if (streak > bestStreak) bestStreak = streak;
+
+    const multiplier = Math.min(streak, 5);
+    const pts = 100 * multiplier;
+    score += pts;
+    if (Math.floor(score / 500) + 1 > level) level = Math.floor(score / 500) + 1;
+
+    spawnLaser(meteor.x, meteor.y);
+    spawnExplosion(meteor.x, meteor.y, meteor.colors[1], true);
+    showFlash('correct');
+
+    if (streak >= 3) {
+      streakNum.textContent = streak;
+      streakBanner.classList.add('show');
+      setTimeout(() => streakBanner.classList.remove('show'), 1200);
+    }
+
+    // Destroy remaining meteors
+    meteors.forEach(m => { if (m.alive) { m.alive = false; spawnExplosion(m.x, m.y, m.colors[1], false); } });
+    meteors = [];
+
+    updateHUD();
+    setTimeout(spawnQuestion, 500);
+  } else {
+    // WRONG
+    streak = 0;
+    lives--;
+    spawnExplosion(meteor.x, meteor.y, '#ff3860', false);
+    showFlash('wrong');
+    updateHUD();
+
+    if (lives <= 0) {
+      setTimeout(endGame, 400);
+    }
+  }
+}
+
+function showFlash(type) {
+  flashEl.className = type;
+  flashEl.style.opacity = '1';
+  setTimeout(() => { flashEl.style.opacity = '0'; }, 200);
+}
+
+function endGame() {
+  gameState = 'gameover';
+  meteors = [];
+  hud.classList.add('hidden');
+  questionPanel.classList.add('hidden');
+  document.getElementById('timer-bar-wrap').style.display = 'none';
+
+  document.getElementById('final-score').textContent = score;
+  document.getElementById('stat-correct').textContent = correctCount;
+  document.getElementById('stat-accuracy').textContent =
+    totalAttempts > 0 ? Math.round((correctCount / totalAttempts) * 100) + '%' : '0%';
+  document.getElementById('stat-best-streak').textContent = bestStreak;
+
+  gameOverScreen.classList.remove('hidden');
+}
+
+// ─── GAME LOOP ────────────────────────────────────────────────
+function gameLoop(ts) {
+  const dt = Math.min(ts - lastTime, 50);
+  lastTime = ts;
+
+  ctx.clearRect(0, 0, W, H);
+
+  if (gameState !== 'playing') return;
+
+  // Timer
+  timeLeft -= dt / 1000;
+  timerBar.style.width = Math.max(0, (timeLeft / DIFF_SETTINGS[difficulty].timePerQ) * 100) + '%';
+
+  if (timeLeft <= 0) {
+    // Time up = lose a life, next question
+    streak = 0;
+    lives--;
+    showFlash('wrong');
+    updateHUD();
+    meteors.forEach(m => { m.alive = false; spawnExplosion(m.x, m.y, '#ff3860', false); });
+    meteors = [];
+    if (lives <= 0) { endGame(); return; }
+    setTimeout(spawnQuestion, 400);
+    timeLeft = 99;
+  }
+
+  // Meteors
+  meteors.forEach(m => {
+    if (m.alive) {
+      m.update(dt);
+      // Hit ground
+      if (m.y > H + 80) {
+        m.alive = false;
+        if (m.value === question.answer) {
+          // Correct meteor escaped!
+          streak = 0;
+          lives--;
+          showFlash('wrong');
+          updateHUD();
+          meteors.forEach(mm => { if (mm.alive) { mm.alive = false; } });
+          meteors = [];
+          if (lives <= 0) { endGame(); return; }
+          setTimeout(spawnQuestion, 400);
+        }
+      }
+    }
+  });
+  meteors.forEach(m => { if (m.alive) m.draw(ctx); });
+
+  // Lasers
+  lasers = lasers.filter(l => l.life > 0);
+  lasers.forEach(l => {
+    ctx.save();
+    ctx.globalAlpha = l.life;
+    ctx.strokeStyle = '#00d4ff';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = '#00d4ff';
+    ctx.shadowBlur = 15;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(l.x, l.y);
+    ctx.lineTo(l.tx, l.ty);
+    ctx.stroke();
+    // Bright core
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+    l.life -= l.decay;
+  });
+
+  // Particles
+  particles = particles.filter(p => p.life > 0);
+  particles.forEach(p => {
+    ctx.save();
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 6;
+    if (p.shape === 'star') {
+      drawStar(ctx, p.x, p.y, p.r);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.1;
+    p.life -= p.decay;
+  });
+
+  // Cannon
+  drawCannon(ctx);
+
+  animId = requestAnimationFrame(gameLoop);
+}
+
+// ─── INPUT ────────────────────────────────────────────────────
+function handleClick(e) {
+  if (gameState !== 'playing') return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX ?? e.touches[0].clientX) - rect.left;
+  const my = (e.clientY ?? e.touches[0].clientY) - rect.top;
+
+  for (const m of meteors) {
+    if (m.alive && m.hits(mx, my)) {
+      onMeteorClick(m);
+      break;
+    }
+  }
+}
+
+canvas.addEventListener('click', handleClick);
+canvas.addEventListener('touchstart', e => { e.preventDefault(); handleClick(e); }, { passive: false });
+
+// Also allow clicking the question panel area on mobile
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && gameState === 'title') startGame();
+});
+</script>
+</body>
+</html>
